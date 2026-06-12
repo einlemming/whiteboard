@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whiteboard</title>
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #1a1a1f;
+    --surface2: #242429;
+    --border: #2e2e36;
+    --accent: #7c6af7;
+    --accent2: #a89cf7;
+    --text: #e8e8f0;
+    --muted: #888899;
+    --danger: #e05555;
+    --success: #4caf88;
+    --radius: 10px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  /* LOGIN */
+  #loginScreen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem;
+  }
+  .login-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 2.5rem 2rem; width: 100%; max-width: 380px;
+    display: flex; flex-direction: column; gap: 1rem;
+  }
+  .login-box h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; }
+  .login-box p { color: var(--muted); font-size: 0.875rem; }
+  .login-box input[type=password] {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); padding: 0.75rem 1rem; font-size: 1rem; width: 100%;
+    transition: border-color 0.2s;
+  }
+  .login-box input[type=password]:focus { outline: none; border-color: var(--accent); }
+  .login-box button {
+    background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
+    padding: 0.75rem 1rem; font-size: 1rem; font-weight: 600; cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .login-box button:hover { opacity: 0.85; }
+  #loginError { color: var(--danger); font-size: 0.8rem; display: none; }
+
+  /* MAIN APP */
+  #app { display: none; max-width: 900px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+  }
+  .header h1 { font-size: 1.25rem; font-weight: 600; color: var(--accent2); }
+  .header-actions { display: flex; gap: 0.5rem; }
+  .btn-icon {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.8rem; cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .btn-icon:hover { color: var(--text); border-color: var(--accent); }
+
+  /* NOTES GRID */
+  #notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+
+  .note-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;
+    transition: border-color 0.2s;
+  }
+  .note-card:hover { border-color: #444455; }
+  .note-card.pinned { border-color: var(--accent); }
+
+  .note-title {
+    background: transparent; border: none; color: var(--text); font-size: 1rem;
+    font-weight: 600; width: 100%; outline: none; font-family: var(--font);
+  }
+  .note-title::placeholder { color: var(--muted); font-weight: 400; }
+
+  .note-body {
+    background: transparent; border: none; color: var(--text); font-size: 0.9rem;
+    width: 100%; resize: none; outline: none; font-family: var(--font); line-height: 1.6;
+    min-height: 80px; flex: 1;
+  }
+  .note-body::placeholder { color: var(--muted); }
+
+  .note-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    border-top: 1px solid var(--border); padding-top: 0.6rem;
+  }
+  .note-date { font-size: 0.72rem; color: var(--muted); }
+  .note-actions { display: flex; gap: 0.5rem; }
+  .note-btn {
+    background: none; border: none; cursor: pointer; font-size: 0.8rem;
+    color: var(--muted); padding: 2px 6px; border-radius: 4px;
+    transition: color 0.15s, background 0.15s;
+  }
+  .note-btn:hover { color: var(--text); background: var(--surface2); }
+  .note-btn.pin-active { color: var(--accent2); }
+  .note-btn.del:hover { color: var(--danger); }
+
+  /* Attachments */
+  .attachments { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .attach-chip {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 3px 8px; font-size: 0.75rem; color: var(--muted);
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .attach-chip:hover { border-color: var(--accent); color: var(--accent2); }
+  .attach-chip .rm-attach {
+    font-size: 0.7rem; color: var(--muted); cursor: pointer; flex-shrink: 0;
+  }
+  .attach-chip .rm-attach:hover { color: var(--danger); }
+  .attach-img { max-width: 100%; border-radius: 8px; margin-top: 0.25rem; }
+
+  /* ADD NOTE */
+  .add-note-bar {
+    margin-bottom: 1.5rem; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.75rem 1rem; display: flex; gap: 0.75rem; align-items: center;
+    cursor: text;
+  }
+  .add-note-bar input {
+    flex: 1; background: transparent; border: none; color: var(--text); font-size: 0.9rem;
+    outline: none; font-family: var(--font);
+  }
+  .add-note-bar input::placeholder { color: var(--muted); }
+  .add-btn {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 0.4rem 0.9rem; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    transition: opacity 0.2s; white-space: nowrap;
+  }
+  .add-btn:hover { opacity: 0.85; }
+
+  /* Status flash */
+  #status {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.5rem 1rem; font-size: 0.8rem; color: var(--success);
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999;
+  }
+  #status.show { opacity: 1; }
+
+  .tag { 
+    display: inline-block; background: var(--surface2); border-radius: 4px;
+    padding: 1px 6px; font-size: 0.72rem; color: var(--accent2); margin-right: 4px;
+  }
+  .note-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
+
+  @media (max-width: 600px) {
+    #app { padding: 1rem 0.75rem 3rem; }
+    #notes { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-box">
+    <h1>🗒️ Whiteboard</h1>
+    <p>Passwort eingeben um Notizen zu laden</p>
+    <input type="password" id="pwInput" placeholder="Passwort..." autocomplete="current-password" />
+    <button onclick="doLogin()">Öffnen</button>
+    <div id="loginError">Falsches Passwort oder Daten beschädigt.</div>
+    <p style="font-size:0.75rem; color: var(--muted);">Kein Account. Alles lokal/verschlüsselt.</p>
+  </div>
+</div>
+
+<div id="app">
+  <div class="header">
+    <h1>Whiteboard</h1>
+    <div class="header-actions">
+      <button class="btn-icon" onclick="document.getElementById('searchIn').focus()">🔍 Suchen</button>
+      <button class="btn-icon" onclick="doLock()">🔒 Sperren</button>
+    </div>
+  </div>
+
+  <div class="add-note-bar">
+    <input type="text" id="searchIn" placeholder="Notiz hinzufügen oder suchen..." oninput="filterNotes(this.value)" />
+    <button class="add-btn" onclick="addNoteFromBar()">+ Notiz</button>
+  </div>
+
+  <div id="notes"></div>
+</div>
+
+<div id="status">✓ Gespeichert</div>
+
+<script>
+// ---- CONFIG ----
+const API_URL = 'api.php';   // PHP Backend
+
+// ---- CRYPTO ----
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const keyMat = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' },
+    keyMat, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+  );
+}
+
+async function encrypt(text, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv   = crypto.getRandomValues(new Uint8Array(12));
+  const key  = await deriveKey(password, salt);
+  const enc  = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
+  const buf  = new Uint8Array(16 + 12 + enc.byteLength);
+  buf.set(salt, 0); buf.set(iv, 16); buf.set(new Uint8Array(enc), 28);
+  return btoa(String.fromCharCode(...buf));
+}
+
+async function decrypt(b64, password) {
+  const buf  = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const salt = buf.slice(0, 16);
+  const iv   = buf.slice(16, 28);
+  const data = buf.slice(28);
+  const key  = await deriveKey(password, salt);
+  const dec  = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+  return new TextDecoder().decode(dec);
+}
+
+// ---- STATE ----
+let PASSWORD = '';
+let notes = [];
+
+// ---- LOGIN ----
+document.getElementById('pwInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+async function doLogin() {
+  const pw = document.getElementById('pwInput').value;
+  if (!pw) return;
+  PASSWORD = pw;
+  try {
+    await loadNotes();
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('loginError').style.display = 'none';
+  } catch(e) {
+    document.getElementById('loginError').style.display = 'block';
+    PASSWORD = '';
+  }
+}
+
+function doLock() {
+  notes = [];
+  PASSWORD = '';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('pwInput').value = '';
+  document.getElementById('notes').innerHTML = '';
+}
+
+// ---- LOAD / SAVE ----
+async function loadNotes() {
+  const res = await fetch(API_URL + '?action=load');
+  const json = await res.json();
+  if (json.data && json.data.length > 0) {
+    const plain = await decrypt(json.data, PASSWORD);
+    notes = JSON.parse(plain);
+  } else {
+    notes = [];
+  }
+  renderNotes();
+}
+
+let saveTimer;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNotes, 800);
+}
+
+async function saveNotes() {
+  const enc = await encrypt(JSON.stringify(notes), PASSWORD);
+  await fetch(API_URL + '?action=save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: enc })
+  });
+  showStatus('✓ Gespeichert');
+}
+
+function showStatus(msg) {
+  const s = document.getElementById('status');
+  s.textContent = msg;
+  s.classList.add('show');
+  setTimeout(() => s.classList.remove('show'), 2000);
+}
+
+// ---- NOTES ----
+function newNote(title='', body='') {
+  return {
+    id: Date.now(),
+    title,
+    body,
+    pinned: false,
+    tags: [],
+    attachments: [],
+    created: new Date().toLocaleString('de-DE')
+  };
+}
+
+function addNoteFromBar() {
+  const input = document.getElementById('searchIn');
+  const val = input.value.trim();
+  input.value = '';
+  const n = newNote(val || '');
+  notes.unshift(n);
+  renderNotes();
+  scheduleSave();
+  // focus the new note's body
+  setTimeout(() => {
+    const el = document.querySelector(`.note-card[data-id="${n.id}"] .note-body`);
+    if (el) el.focus();
+  }, 50);
+}
+
+function deleteNote(id) {
+  notes = notes.filter(n => n.id !== id);
+  renderNotes();
+  scheduleSave();
+}
+
+function togglePin(id) {
+  const n = notes.find(n => n.id === id);
+  if (n) n.pinned = !n.pinned;
+  renderNotes();
+  scheduleSave();
+}
+
+function filterNotes(q) {
+  if (!q) { renderNotes(); return; }
+  const lo = q.toLowerCase();
+  const filtered = notes.filter(n =>
+    n.title.toLowerCase().includes(lo) ||
+    n.body.toLowerCase().includes(lo) ||
+    n.tags.some(t => t.toLowerCase().includes(lo))
+  );
+  renderNotesArray(filtered, true);
+}
+
+function renderNotes(arr) {
+  const sorted = [...notes].sort((a,b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+  renderNotesArray(sorted, false);
+}
+
+function renderNotesArray(arr, readonly) {
+  const container = document.getElementById('notes');
+  container.innerHTML = '';
+  if (arr.length === 0) {
+    container.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;padding:1rem 0;">Keine Notizen. Los geht\'s!</p>';
+    return;
+  }
+  arr.forEach(n => container.appendChild(buildCard(n, readonly)));
+}
+
+function buildCard(n, readonly) {
+  const card = document.createElement('div');
+  card.className = 'note-card' + (n.pinned ? ' pinned' : '');
+  card.dataset.id = n.id;
+
+  // Title
+  const title = document.createElement('input');
+  title.type = 'text';
+  title.className = 'note-title';
+  title.placeholder = 'Titel...';
+  title.value = n.title;
+  title.readOnly = !!readonly;
+  title.addEventListener('input', () => { n.title = title.value; scheduleSave(); });
+  card.appendChild(title);
+
+  // Tags
+  if (n.tags && n.tags.length > 0) {
+    const tagDiv = document.createElement('div');
+    tagDiv.className = 'note-tags';
+    n.tags.forEach(t => {
+      const s = document.createElement('span');
+      s.className = 'tag';
+      s.textContent = '#' + t;
+      tagDiv.appendChild(s);
+    });
+    card.appendChild(tagDiv);
+  }
+
+  // Body
+  const body = document.createElement('textarea');
+  body.className = 'note-body';
+  body.placeholder = 'Notiz... (#tag für Tags)';
+  body.value = n.body;
+  body.readOnly = !!readonly;
+  autoGrow(body);
+  body.addEventListener('input', () => {
+    n.body = body.value;
+    // parse tags
+    const tags = [...n.body.matchAll(/#(\w+)/g)].map(m => m[1]);
+    n.tags = [...new Set(tags)];
+    autoGrow(body);
+    scheduleSave();
+  });
+  card.appendChild(body);
+
+  // Attachments
+  if (n.attachments && n.attachments.length > 0) {
+    const attDiv = document.createElement('div');
+    attDiv.className = 'attachments';
+    n.attachments.forEach((att, idx) => {
+      if (att.type && att.type.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.className = 'attach-img';
+        img.src = att.data;
+        img.title = att.name;
+        attDiv.appendChild(img);
+      } else {
+        const chip = document.createElement('div');
+        chip.className = 'attach-chip';
+        chip.title = att.name;
+        chip.innerHTML = `📎 <span style="overflow:hidden;text-overflow:ellipsis;">${att.name}</span>`;
+        chip.onclick = () => downloadAttachment(att);
+        const rm = document.createElement('span');
+        rm.className = 'rm-attach';
+        rm.textContent = '✕';
+        rm.onclick = (e) => { e.stopPropagation(); n.attachments.splice(idx, 1); renderNotes(); scheduleSave(); };
+        chip.appendChild(rm);
+        attDiv.appendChild(chip);
+      }
+    });
+    card.appendChild(attDiv);
+  }
+
+  // Footer
+  const footer = document.createElement('div');
+  footer.className = 'note-footer';
+  const date = document.createElement('span');
+  date.className = 'note-date';
+  date.textContent = n.created;
+  footer.appendChild(date);
+
+  const actions = document.createElement('div');
+  actions.className = 'note-actions';
+
+  if (!readonly) {
+    const pinBtn = document.createElement('button');
+    pinBtn.className = 'note-btn' + (n.pinned ? ' pin-active' : '');
+    pinBtn.title = n.pinned ? 'Loslösen' : 'Anheften';
+    pinBtn.textContent = '📌';
+    pinBtn.onclick = () => togglePin(n.id);
+    actions.appendChild(pinBtn);
+
+    const attBtn = document.createElement('button');
+    attBtn.className = 'note-btn';
+    attBtn.title = 'Datei anhängen';
+    attBtn.textContent = '📎';
+    attBtn.onclick = () => attachFile(n);
+    actions.appendChild(attBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'note-btn del';
+    delBtn.title = 'Löschen';
+    delBtn.textContent = '🗑';
+    delBtn.onclick = () => { if(confirm('Notiz wirklich löschen?')) deleteNote(n.id); };
+    actions.appendChild(delBtn);
+  }
+
+  footer.appendChild(actions);
+  card.appendChild(footer);
+  return card;
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+// ---- ATTACHMENTS ----
+function attachFile(note) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.onchange = async () => {
+    for (const file of input.files) {
+      const data = await readFileAsBase64(file);
+      note.attachments.push({ name: file.name, type: file.type, data });
+    }
+    renderNotes();
+    scheduleSave();
+  };
+  input.click();
+}
+
+function readFileAsBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function downloadAttachment(att) {
+  const a = document.createElement('a');
+  a.href = att.data;
+  a.download = att.name;
+  a.click();
+}
+</script>
+</body>
+</html>
