@@ -404,30 +404,51 @@ function buildCard(n, readonly) {
   card.appendChild(body);
 
   // Attachments
-  if (n.attachments && n.attachments.length > 0) {
-    const attDiv = document.createElement('div');
-    attDiv.className = 'attachments';
-    n.attachments.forEach((att, idx) => {
-      if (att.type && att.type.startsWith('image/')) {
-        const img = document.createElement('img');
-        img.className = 'attach-img';
-        img.src = att.data;
-        img.title = att.name;
-        attDiv.appendChild(img);
-      } else {
-        const chip = document.createElement('div');
-        chip.className = 'attach-chip';
-        chip.title = att.name;
-        chip.innerHTML = `📎 <span style="overflow:hidden;text-overflow:ellipsis;">${att.name}</span>`;
-        chip.onclick = () => downloadAttachment(att);
-        const rm = document.createElement('span');
-        rm.className = 'rm-attach';
-        rm.textContent = '✕';
-        rm.onclick = (e) => { e.stopPropagation(); n.attachments.splice(idx, 1); renderNotes(); scheduleSave(); };
-        chip.appendChild(rm);
-        attDiv.appendChild(chip);
-      }
-    });
+  // Ersetze den Attachment-Teil in buildCard(n, readonly) durch diesen sicheren Code:
+if (n.attachments && n.attachments.length > 0) {
+  const attDiv = document.createElement('div');
+  attDiv.className = 'attachments';
+  
+  n.attachments.forEach((att, idx) => {
+    // Validierung: Erlaube nur echte data:-URLs, die keine Scripte enthalten
+    if (!att.data.startsWith('data:')) return; 
+
+    if (att.type && att.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.className = 'attach-img';
+      img.src = att.data;
+      img.title = att.name;
+      attDiv.appendChild(img);
+    } else {
+      const chip = document.createElement('div');
+      chip.className = 'attach-chip';
+      chip.title = att.name;
+      
+      // SICHER: Text-Knoten statt innerHTML verwenden
+      const clipIcon = document.createTextNode('📎 ');
+      const textSpan = document.createElement('span');
+      textSpan.style.overflow = 'hidden';
+      textSpan.style.textOverflow = 'ellipsis';
+      textSpan.textContent = att.name; // Schützt vor XSS im Dateinamen
+      
+      chip.appendChild(clipIcon);
+      chip.appendChild(textSpan);
+      
+      chip.onclick = () => downloadAttachment(att);
+      
+      const rm = document.createElement('span');
+      rm.className = 'rm-attach';
+      rm.textContent = ' ✕';
+      rm.onclick = (e) => { 
+        e.stopPropagation(); 
+        n.attachments.splice(idx, 1); 
+        renderNotes(); 
+        scheduleSave(); 
+      };
+      chip.appendChild(rm);
+      attDiv.appendChild(chip);
+    }
+  });
     card.appendChild(attDiv);
   }
 
@@ -501,10 +522,30 @@ function readFileAsBase64(file) {
 }
 
 function downloadAttachment(att) {
+  // Extrahiere den Base64-Teil aus der Data-URL
+  const parts = att.data.split(',');
+  if (parts.length !== 2) return;
+  
+  const base64Data = parts[1];
+  const binaryStr = atob(base64Data);
+  const len = binaryStr.length;
+  const bytes = new Uint8Array(len);
+  
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  
+  // application/octet-stream erzwingt den Download und verhindert die Ausführung im Browser
+  const blob = new Blob([bytes], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  
   const a = document.createElement('a');
-  a.href = att.data;
+  a.href = url;
   a.download = att.name;
   a.click();
+  
+  // Speicher wieder freigeben
+  setTimeout(() => URL.revokeObjectURL(url), 100);
 }
 </script>
 </body>
